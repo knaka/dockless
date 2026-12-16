@@ -294,6 +294,7 @@ void proc_exit_locked(proc_t *p, int status) {
   // futex waiters among them wake up on their own (they check dead)
   for (int b = 0; b < FBUCKETS; b++) { pthread_mutex_lock(&fq[b].lock); for (fwaiter_t *w = fq[b].head; w; w = w->next) pthread_cond_signal(&w->cond); pthread_mutex_unlock(&fq[b].lock); }
   futex_pi_kick();
+  reclock_wake();  // (and record lock waiters)
   files_put(p->files);
   p->files = NULL;
   for (int i = 0; i < MAXVTIMERS; i++) if (vtimers[i].used && vtimers[i].p == p) vtimer_free(i);
