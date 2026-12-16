@@ -10,6 +10,12 @@ enum Fixture {
     // in from it with it unpacked, which the tests running meanwhile on root would make differ
     static let pristine = "\(data)/rootfs-pristine"
     static let binary = ProcessInfo.processInfo.environment["DOCKLESS"] ?? "\(repo)/bin/dockless"
+    // Hypervisor.framework usable here: not on a hosted CI runner, itself a VM without nested virtualization
+    static let hypervisor: Bool = {
+        var on: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("kern.hv_support", &on, &size, nil, 0) == 0 && on != 0
+    }()
     // fetched and built once per test process; a failure here is every test's
     static let ready: Result<Void, Error> = {
         do {
@@ -29,7 +35,7 @@ enum Fixture {
                 "pidcalls", "pidperms",
                 "eintr", "nocontrol", "pdeath", "opts", "sockmsg", "rightsdrop", "waitmask", "bigio2", "bigread", "siginfo", "longsun", "fdreopen", "owners", "leader", "xkill",
                 "xefd", "threaduid", "abstract", "seccomp", "secprof", "procowner", "rlimits", "v6only", "devpoll", "polldup", "stdflags",
-                "reaped", "orphan", "watches", "storefd", "memfd", "gpudiscovery", "splice", "unaligned",
+                "reaped", "orphan", "watches", "storefd", "memfd", "gpudiscovery", "splice", "unaligned", "jitcode", "pagecross", "insnfuzz", "traps", "storerace",
             ] {
                 try check(run(zig, pie + ["-o", "\(out)/\(p)", "\(guest)/\(p).c"]), "building \(p)")
             }

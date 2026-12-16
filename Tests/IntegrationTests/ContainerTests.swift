@@ -1194,15 +1194,69 @@ import Testing
         #expect(r.stdout == want, "\(r.stderr.prefix(300))")
     }
 
-    // what a signal carries, to a handler, sigtimedwait and signalfd (Docker's, the same): kill's sender
-    // (SI_USER), tgkill's (SI_TKILL), sigqueue's value (SI_QUEUE), a child's exit, stop and kill (CLD_*), the
-    // first sender kept while it stays pending, a timer's (SI_TIMER), PR_SET_PDEATHSIG's parent
     // a misaligned exclusive load: SIGBUS, BUS_ADRALN (1), at that address
     @Test func misalignedExclusiveIsSIGBUS() throws {
         let r = try F.dockless(["/tmp/dockless-tests/unaligned"], timeout: 30)
         #expect(r.status == 0 && r.stdout == "sigbus code=1 addr=1\n", "\(r.stderr)")
     }
 
+    // loads and stores across a page boundary (the translator's bounce buffer), and faults past it
+    @Test func accessesAcrossPages() throws {
+        let r = try F.dockless(["/tmp/dockless-tests/pagecross"], timeout: 30)
+        #expect(r.status == 0 && r.stdout == "cross ok\n", "\(r.stdout) \(r.stderr)")
+    }
+
+    // a misaligned branch target, and instructions the host may lack: the guest's signals, not the engine's end
+    // (the hardware decides SB and SSBS: whatever it says, the same under the translator)
+    @Test func trapsReachTheGuest() throws {
+        let args = ["/tmp/dockless-tests/traps"]
+        let r = try F.dockless(args, timeout: 30)
+        #expect(r.status == 0 && r.stdout.hasPrefix("br1 sig=7 code=1 addr=1\n") && r.stdout.hasSuffix("flag ok\n"), "\(r.stdout) \(r.stderr)")
+        if Fixture.hypervisor {
+            let hw = try F.dockless(args, timeout: 30, env: ["DOCKLESS_TRANSLATE": "0"])
+            let bt = try F.dockless(args, timeout: 30, env: ["DOCKLESS_TRANSLATE": "1"])
+            #expect(hw.stdout == bt.stdout && bt.status == 0, "\(hw.stdout) | \(bt.stdout) \(bt.stderr)")
+        }
+    }
+
+    // code a program writes and runs, rewritten in place (cache maintenance) and through mprotect: the new
+    // instructions run (the translator drops what it translated from that page)
+    @Test func generatedCodeRewritten() throws {
+        let r = try F.dockless(["/tmp/dockless-tests/jitcode"], timeout: 30)
+        #expect(r.status == 0 && r.stdout == "jit ok\n", "\(r.stdout) \(r.stderr)")
+    }
+
+    // a store across two pages while another thread takes write access to the second away and back: a fault
+    // is the store's own, its base not written back (the translator copies such a store out after the fact)
+    @Test func storeRacingMprotectFaultsAtTheStore() throws {
+        let r = try F.dockless(["/tmp/dockless-tests/storerace"], timeout: 120)
+        #expect(r.status == 0 && r.stdout == "store race ok\n", "\(r.stdout) \(r.stderr)")
+    }
+
+    // threads rewriting their code over and over, the translator's arena (a small one here) filled and started
+    // again while they run
+    @Test func translationArenaStartsAgain() throws {
+        let r = try F.dockless(
+            ["/tmp/dockless-tests/jitcode", "churn"], timeout: 120,
+            env: ["DOCKLESS_TRANSLATE": "1", "DOCKLESS_BT_ARENA_MB": "2", "DOCKLESS_STATS": "1"])
+        #expect(r.status == 0 && r.stdout == "churn ok\n", "\(r.stdout) \(r.stderr.suffix(600))")
+        #expect(r.stderr.contains("arena flushes") && !r.stderr.contains(" 0 arena flushes"), "\(r.stderr.suffix(600))")
+    }
+
+    // random instruction sequences (Guest/insnfuzz.c) under Hypervisor.framework and under the translator: the
+    // same signals, registers, flags, vector registers and memory after each
+    @Test(.enabled(if: Fixture.hypervisor)) func translatorMatchesHardware() throws {
+        let args = ["/tmp/dockless-tests/insnfuzz", "17", "20000"]
+        let hw = try F.dockless(args, timeout: 120, env: ["DOCKLESS_TRANSLATE": "0"])
+        let bt = try F.dockless(args, timeout: 120, env: ["DOCKLESS_TRANSLATE": "1"])
+        #expect(hw.status == 0 && hw.stdout.split(separator: "\n").count == 20000, "\(hw.stderr)")
+        let differ = zip(hw.stdout.split(separator: "\n"), bt.stdout.split(separator: "\n")).filter { $0 != $1 }
+        #expect(bt.status == 0 && differ.isEmpty, "\(differ.prefix(5)) \(bt.stderr)")
+    }
+
+    // what a signal carries, to a handler, sigtimedwait and signalfd (Docker's, the same): kill's sender
+    // (SI_USER), tgkill's (SI_TKILL), sigqueue's value (SI_QUEUE), a child's exit, stop and kill (CLD_*), the
+    // first sender kept while it stays pending, a timer's (SI_TIMER), PR_SET_PDEATHSIG's parent
     @Test func whatSignalsCarry() throws {
         let r = try F.dockless(["/tmp/dockless-tests/siginfo"], timeout: 60)
         #expect(
