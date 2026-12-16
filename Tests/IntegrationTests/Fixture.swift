@@ -36,6 +36,7 @@ enum Fixture {
                 "eintr", "nocontrol", "pdeath", "opts", "sockmsg", "rightsdrop", "waitmask", "bigio2", "bigread", "siginfo", "longsun", "fdreopen", "owners", "leader", "xkill",
                 "xefd", "threaduid", "abstract", "seccomp", "secprof", "procowner", "rlimits", "v6only", "devpoll", "polldup", "stdflags",
                 "reaped", "orphan", "watches", "storefd", "memfd", "gpudiscovery", "splice", "unaligned", "jitcode", "pagecross", "insnfuzz", "traps", "storerace",
+                "pifutex",
             ] {
                 try check(run(zig, pie + ["-o", "\(out)/\(p)", "\(guest)/\(p).c"]), "building \(p)")
             }
@@ -63,6 +64,7 @@ enum Fixture {
             }
             try check(run(zig, ["cc", "-O2", "-target", "x86_64-linux-musl", "-static", "-o", "\(out)/x86", "\(guest)/x86.c"]), "building x86")
             try check(run(zig, ["cc", "-O2", "-target", "x86-linux-musl", "-static", "-o", "\(out)/i386", "\(guest)/i386.c"]), "building i386")
+            try check(run(zig, ["cc", "-O2", "-target", "x86_64-linux-musl", "-static", "-o", "\(out)/pifutex-x86", "\(guest)/pifutex.c"]), "building pifutex-x86")
             try? FileManager.default.removeItem(atPath: pristine)
             try check(run("/bin/cp", ["-c", "-R", root, pristine]), "cloning the root")
             return .success(())
