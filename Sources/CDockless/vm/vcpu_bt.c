@@ -693,6 +693,15 @@ void bt_kick(vcpu_t *cpu) {
   __atomic_store_n(&CTX64(c, BT_POLL), 1, __ATOMIC_SEQ_CST);
 }
 
+void bt_kick_all(void) {
+  pthread_mutex_lock(&bt_lock);
+  for (bt_cpu_t *c = cpus; c; c = c->next) {
+    __atomic_store_n(&c->kicked, 1, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&CTX64(c, BT_POLL), 1, __ATOMIC_SEQ_CST);
+  }
+  pthread_mutex_unlock(&bt_lock);
+}
+
 void bt_flush(vcpu_t *cpu, uint64_t lo, uint64_t hi) {
   bt_cpu_t *c = cpu->state;
   uint64_t g = tlb_flush_issue();

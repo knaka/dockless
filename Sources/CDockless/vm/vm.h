@@ -376,6 +376,10 @@ uint64_t tlb_flush_issue(void);  // a flush about to be requested: its generatio
 void tlb_flush_done(uint64_t gen);  // that flush completed on every vCPU
 uint64_t tlb_flush_current(void);  // the latest flush issued
 uint64_t tlb_flush_completed(void);  // the latest flush completed on every vCPU
+uint64_t tlb_flush_needed(void);  // freed chunks wait: a vCPU about to run flushes while none issued reaches this
+void tlb_flush_lost(void);  // a vCPU went with its flush unfinished
+uint64_t tlb_flush_required(void);  // chunks freed early: every vCPU about to run flushes while completed is below this
+extern int vcpus_in_guest;  // (__atomic) tasks inside vcpu_run now (task.c)
 // the translator's blocks for code in [start, end) dropped (vcpu_bt.c); no-ops without it
 void bt_mm_invalidate(mm_t *m, uint64_t start, uint64_t end);
 void bt_mm_destroy(mm_t *m);
