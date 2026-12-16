@@ -43,8 +43,11 @@ int hvf_vm_map(void *host, uint64_t ipa, uint64_t len, int exec) {
   return hv_vm_map(host, ipa, len, HV_MEMORY_READ | HV_MEMORY_WRITE | (exec ? HV_MEMORY_EXEC : 0)) != HV_SUCCESS;
 }
 
+// (only the mm's first task can run before its flush: its other threads come from its own clone calls)
 void hvf_switch_mm(vcpu_t *cpu, mm_t *m) {
   HV(hv_vcpu_set_sys_reg(cpu->id, HV_SYS_REG_TTBR0_EL1, m->root | ((uint64_t)m->asid << 48)));
+  if (__atomic_load_n(&m->asid_stale, __ATOMIC_ACQUIRE) && __atomic_exchange_n(&m->asid_stale, 0, __ATOMIC_ACQ_REL))
+    cpu->asid_flush = 1;
 }
 
 int hvf_set_tso(vcpu_t *cpu, int tso) {
@@ -100,6 +103,7 @@ static void flush_check(vcpu_t *cpu) {
 
 vcpu_exit_t hvf_run(vcpu_t *cpu) {
   hv_vcpu_t c = cpu->id;
+  if (cpu->asid_flush) { cpu->asid_flush = 0; hvf_flush(cpu, 0, ~0ull); }
   HV(hv_vcpu_run(c));
   flush_check(cpu);
   hv_vcpu_exit_t *ex = cpu->state;

@@ -122,6 +122,7 @@ struct mm {
   pthread_mutex_t lock;  // areas, page tables and the transition from translation to a pin
   uint64_t root;         // root table IPA
   int asid;
+  int asid_stale;        // a recycled ASID no flush has cleared since its last mm went: the first to run flushes
   uint64_t serial;       // unique for the lifetime of any cached leaf table
   vma_t *vmas, *last_vma;  // the last hit, cleared before cutting or merging areas
   uint64_t brk_base, brk_cur, mmap_top;
@@ -335,7 +336,6 @@ extern void (*dkl_rights_hook)(int via, const char *to, const int *h, int n, int
 extern uint8_t *ram;
 extern uint64_t *chunk_refs;
 extern int nfile_sobjs;
-extern int next_asid;
 extern __thread vtask_t *self;
 // a valid entry of m changed or taken away: the TLBs flushed before the thread that did it goes back in. Its
 // own flag, not the mm's: a flag another thread took down while entries were still being changed, or before its
@@ -375,6 +375,7 @@ extern int tlb_quarantine;       // vCPUs exist: freed chunks wait for a complet
 uint64_t tlb_flush_issue(void);  // a flush about to be requested: its generation
 void tlb_flush_done(uint64_t gen);  // that flush completed on every vCPU
 uint64_t tlb_flush_current(void);  // the latest flush issued
+uint64_t tlb_flush_completed(void);  // the latest flush completed on every vCPU
 // the translator's blocks for code in [start, end) dropped (vcpu_bt.c); no-ops without it
 void bt_mm_invalidate(mm_t *m, uint64_t start, uint64_t end);
 void bt_mm_destroy(mm_t *m);
