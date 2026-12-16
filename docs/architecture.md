@@ -35,7 +35,8 @@ use files directly on the Mac and release its memory when it exits.
   processes, signals, timers, job control, file descriptors and `/proc`. Faults
   can reach programs as signals, which matters for JITs and CPU feature probes.
   A [terminal](../Sources/CDockless/vm/tty.c) uses the Mac's line discipline
-  and guest process groups and sessions.
+  and guest process groups and sessions. A [vDSO](vdso.md) answers the time
+  calls of arm64 and x86 programs from a data page, without a system call.
 - **System calls.** The [system call layer](../Sources/CDockless/sys) converts
   Linux errors, flags, signals and structures. It implements epoll with kqueue,
   eventfd with a pipe, timerfd with dispatch timers and inotify with FSEvents.
