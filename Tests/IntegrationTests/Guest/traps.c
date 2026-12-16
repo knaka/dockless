@@ -1,5 +1,5 @@
 // what the host lacks or refuses, as the guest's own signals: a branch to a misaligned address (SIGBUS),
-// SB and MSR SSBS where the hardware has them not (SIGILL, as Hypervisor.framework's guest gets it), and
+// SB and SSBS where the hardware has them not or the hypervisor traps them (SIGILL), and
 // a PSTATE flag write that is there. Under the translator none of them may take the engine down.
 #define _GNU_SOURCE
 #include <setjmp.h>
@@ -19,6 +19,8 @@ int main(void) {
   TRY("br1", __asm__ volatile("br %0" ::"r"(1ul) : "memory"));
   TRY("sb", __asm__ volatile(".inst 0xd50331ff" ::: "memory"));
   TRY("ssbs", __asm__ volatile(".inst 0xd503413f" ::: "memory"));
+  unsigned long v;  // (SSBS as a register: Hypervisor.framework traps it, the guest's SIGILL all the same)
+  TRY("ssbsreg", __asm__ volatile("msr S3_3_C4_C2_6, %1\nmrs %0, S3_3_C4_C2_6\nmsr S3_3_C4_C2_6, xzr" : "=r"(v) : "r"(0x1000ul)));
   TRY("flag", __asm__ volatile(".inst 0xd500411f" ::: "memory", "cc"));
   return 0;
 }
